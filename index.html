@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; base-uri 'none'; form-action 'none'">
+  <title>Sidecar</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="renderer.js" defer></script>
+  <script src="controls.js" defer></script>
+</head>
+<body>
+  <header class="window-bar">
+    <div class="brand"><img src="assets/sidecar.png" width="30" height="30" alt=""><span>Sidecar</span></div>
+    <div class="window-tools">
+      <button id="options" class="icon-button" title="Dock settings" aria-label="Dock settings"><i class="glyph settings" aria-hidden="true"></i></button>
+      <button id="account-button" class="icon-button" type="button" aria-label="Telegram account" title="Telegram account" aria-expanded="false" aria-controls="account-panel" hidden><i class="glyph profile" aria-hidden="true"></i></button>
+      <button id="hide" class="icon-button" type="button" aria-label="Hide dock" title="Hide dock"><i class="glyph minus" aria-hidden="true"></i></button>
+    </div>
+  </header>
+  <section id="account-panel" class="account-panel" hidden>
+    <strong id="account-name"></strong>
+    <span>Telegram is connected</span>
+    <button id="sign-out" class="button secondary" type="button">Disconnect Telegram</button>
+    <p id="account-feedback" role="status" hidden></p>
+  </section>
+
+  <div class="signals" aria-live="polite"><span id="api-status">API · Checking</span><span id="net-status">Internet · Checking</span></div>
+  <section id="gallery" aria-label="Photo display">
+    <img id="slide-image" alt="" hidden>
+    <button id="gallery-pick" type="button"><i class="glyph picture" aria-hidden="true"></i><span id="gallery-label">Choose photo folder</span></button>
+    <div id="gallery-bar" hidden><span id="slide-name"></span><button id="previous" title="Previous photo" aria-label="Previous photo">‹</button><button id="pause" aria-label="Pause slideshow">Ⅱ</button><button id="next" title="Next photo" aria-label="Next photo">›</button></div>
+  </section>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">Dock settings</h2><button id="done">Done</button></header>
+    <div class="setting-list">
+      <h3>Appearance</h3>
+      <label>Theme<select id="theme"></select></label>
+      <label>Accent color<input id="accent" type="color"></label>
+      <label>Dock width <output for="width" id="width-label"></output><input id="width" type="range" min="208" max="800" step="1"></label>
+      <h3>Photo display</h3>
+      <label>Show display<input type="checkbox" id="showPhoto"></label>
+      <button id="choose-folder">Choose photo folder…</button><p id="folder-info"></p>
+      <label>Photo size <output for="photoHeight" id="photoHeight-label"></output><input id="photoHeight" type="range" min="60" max="340"></label>
+      <label>Seconds per photo<input id="interval" type="number" min="2" max="120"></label>
+      <h3>Behavior</h3>
+      <form id="shortcut-form" class="shortcut-form">
+        <label for="shortcut-input">Show or hide dock shortcut</label>
+        <input id="shortcut-input" type="text" maxlength="48" autocomplete="off" spellcheck="false" aria-describedby="shortcut-status" placeholder="Ctrl+Shift+Space">
+        <div><button id="shortcut-record" type="button" aria-pressed="false">Record keys</button><button type="submit" id="shortcut-save">Save shortcut</button></div>
+        <p id="shortcut-status" role="status"></p>
+      </form>
+      <label>Show Recent tab<input id="recentTab" type="checkbox"></label>
+      <label>Show photo previews in messages<input id="photoPreviews" type="checkbox"></label>
+      <label>Copy incoming text, links and photos<input id="autoCopy" type="checkbox"></label>
+      <label>Show local Notes tab<input id="notes" type="checkbox"></label>
+      <label>Start when I sign in to Windows<input id="startup" type="checkbox"></label>
+      <h3>History</h3>
+      <button id="clear-open">Clear history…</button>
+      <p id="settings-error" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <h2 id="history-title">Clear Sidecar history?</h2>
+    <p>This clears the selected history from this dock. Your messages and files stay in Telegram.</p>
+    <label>Time range <select id="history-range">
+      <option value="quarter">Last 15 minutes</option><option value="hour" selected>Last hour</option>
+      <option value="day">Last 24 hours</option><option value="week">Last 7 days</option>
+      <option value="month">Last 4 weeks</option><option value="all">All time</option>
+    </select></label>
+    <label><input id="history-feed" type="checkbox" checked> Saved Messages history</label>
+    <label><input id="history-notes" type="checkbox"> Delete local notes</label>
+    <p id="history-status" role="status"></p>
+    <div><button id="history-cancel" autofocus>Cancel</button><button id="history-confirm" class="button primary">Clear history</button></div>
+  </dialog>
+  <dialog id="photo-dialog" aria-labelledby="photo-name"><header><strong id="photo-name"></strong><button id="photo-close">Close</button></header><img id="photo-large" alt=""></dialog>
+  <main id="onboarding" class="onboarding">
+    <div id="setup-panel" class="onboarding-content" hidden>
+      <img class="pair-art" src="assets/pairing.png" width="318" height="100" alt="">
+      <h1>Connect Telegram</h1>
+      <p class="description" id="setup-description">Enter your Telegram app credentials, then scan a QR code with your phone.</p>
+      <button id="start-pairing" class="button primary" type="button" hidden>Link with QR code</button>
+      <form id="setup-form">
+        <div class="label-line"><label for="api-id">API ID</label><button type="button" id="portal" class="text-button">Get API details ↗</button></div>
+        <input id="api-id" inputmode="numeric" pattern="[0-9]+" required autocomplete="off" placeholder="e.g. 12345678">
+        <label for="api-hash">API hash</label>
+        <input id="api-hash" type="password" autocomplete="off" spellcheck="false" minlength="32" maxlength="32" required placeholder="32 characters">
+        <button type="submit" class="button primary">Continue to QR sign-in <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="small-note" id="setup-dev-note">Find both values under <strong>API development tools</strong> on my.telegram.org.</p>
+    </div>
+    <div id="pair-panel" class="onboarding-content pairing" hidden>
+      <h1>Link this laptop</h1>
+      <p class="description">On your phone, open Telegram → Settings → Devices → Link Desktop Device.</p>
+      <div class="qr-holder"><img id="qr" alt="Telegram sign-in QR code" width="188" height="188" hidden><span id="qr-wait">Getting your QR code…</span></div>
+      <p class="small-note">Sidecar connects directly to your Saved Messages through the Telegram API.</p>
+      <div class="inline-buttons"><button id="pair-retry" type="button" class="text-button" hidden>Try again</button><button id="pair-back" type="button" class="text-button">Back to setup</button></div>
+    </div>
+    <div id="password-panel" class="onboarding-content" hidden>
+      <h1>Enter your password</h1>
+      <p class="description">Telegram requires your two-step verification password for this device.</p>
+      <form id="password-form">
+        <label for="password">Telegram password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <p id="password-hint" class="small-note" hidden></p>
+        <button type="submit" class="button primary">Unlock Sidecar <span aria-hidden="true">→</span></button>
+      </form>
+      <button id="password-back" type="button" class="text-button">Back to setup</button>
+    </div>
+    <div id="wait-panel" class="onboarding-content">
+      <h1 id="wait-title">Opening Sidecar…</h1>
+      <button id="wait-back" type="button" class="text-button" hidden>Back to setup</button>
+    </div>
+    <p id="setup-feedback" class="feedback" role="status" hidden></p>
+  </main>
+
+  <main id="workspace" class="workspace" hidden>
+    <section class="feed-header">
+      <div class="feed-title"><h1>Saved Messages</h1></div>
+      <span id="connection" class="sr-only"></span>
+
+      <nav class="filters" aria-label="Filter messages">
+        <button type="button" data-filter="recent" aria-pressed="true">Recent</button>
+        <button type="button" data-filter="text" aria-pressed="false">Links &amp; text</button>
+        <button type="button" data-filter="photo" aria-pressed="false">Photos</button>
+        <button type="button" data-filter="pdf" aria-pressed="false">PDFs</button>
+        <button type="button" data-filter="file" aria-pressed="false">Files</button>
+        <button type="button" data-filter="notes" aria-pressed="false" hidden>Notes</button>
+      </nav>
+    </section>
+    <section id="feed-scroll" class="feed-scroll" aria-label="Saved items">
+      <div id="empty" class="empty" hidden><span class="empty-icon" aria-hidden="true"><i class="glyph tray"></i></span><h2 id="empty-title"></h2><p id="empty-note"></p></div>
+      <div id="items" class="items"></div>
+      <button id="more" type="button" class="text-button load-more" hidden>Load older items</button>
+    </section>
+    <section class="compose" aria-label="Send to Telegram">
+      <p id="feedback" class="feedback" role="status" hidden></p>
+      <div id="rec-panel" hidden><span id="rec-time" role="status"></span><audio id="listen" controls hidden></audio><div><button id="stop-rec">Stop</button><button id="send-rec" hidden>Send audio</button><button id="cancel-rec">Discard</button></div></div>
+      <form id="compose-form">
+        <label class="sr-only" for="message">Text to send to Telegram Saved Messages</label>
+        <div class="compose-box">
+          <textarea id="message" maxlength="4096" rows="2" placeholder="Send to your phone…"></textarea>
+          <div class="compose-actions">
+            <button id="browse" type="button" class="attach-button"><i class="glyph plus" aria-hidden="true"></i> <span>Attach</span></button>
+            <button id="mic" class="attach-button" type="button" title="Record audio" aria-label="Record audio"><i class="glyph mic" aria-hidden="true"></i></button><span class="drop-note">or drop a file</span>
+            <button id="send" type="submit" class="button primary send-button" disabled>Send <span aria-hidden="true">↑</span></button>
+          </div>
+        </div>
+      </form>
+    </section>
+    <aside id="drop-overlay" class="drop-overlay" aria-hidden="true" hidden><strong>Drop to send</strong><span>Telegram Saved Messages</span></aside>
+  </main>
+  <footer id="shortcut" class="window-footer"><span>Show or hide dock</span><span id="shortcut-keys"></span></footer>
+</body>
+</html>
+

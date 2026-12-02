@@ -1,0 +1,41 @@
+{
+  "name": "sidecar-dock",
+  "productName": "Sidecar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Windows dock for Telegram Saved Messages",
+  "author": "Sidecar",
+  "main": "main.cjs",
+  "scripts": {
+    "setup-runtime": "install-electron && npm run build:desktop-pin",
+    "build:desktop-pin": "powershell -NoProfile -File scripts/build-desktop-pin.ps1",
+    "start": "electron .",
+    "preview": "electron . --preview",
+    "check": "node --check main.cjs && node --check app-identity.cjs && node --check scripts/package-identity.cjs && node --check telegram.cjs && node --check preload.cjs && node --check renderer.js && node --check controls.js && node --check preferences.cjs",
+    "predist": "npm run build:desktop-pin",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "prebuilt-tdlib": "0.1008071.0",
+    "qrcode": "1.5.4",
+    "tdl": "8.1.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "engines": { "node": ">=22.12.0" },
+  "build": {
+    "appId": "app.sidecar.dock",
+    "afterPack": "./scripts/package-identity.cjs",
+    "directories": { "output": "release" },
+    "artifactName": "Sidecar-${version}-Windows-${arch}.${ext}",
+    "files": ["*.cjs", "renderer.js", "controls.js", "index.html", "styles.css", "assets/**", "package.json"],
+    "asarUnpack": ["assets/DesktopPin.exe", "**/*.node", "**/tdjson.dll"],
+    "npmRebuild": false,
+    "win": {
+      "icon": "assets/sidecar.ico",
+      "signAndEditExecutable": false
+    }
+  }
+}

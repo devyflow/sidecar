@@ -1,0 +1,7 @@
+node_modules/
+release/
+.runtime/
+telegram-app.local.json
+telegram-app.json
+assets/DesktopPin.exe
+sidecar-smoke-data/

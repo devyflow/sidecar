@@ -1,0 +1,42 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run setup-runtime
+      - run: npm run check
+      - name: Build portable executable without publisher credentials
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag must match package.json version.' }
+          npm run dist -- --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path release/win-unpacked/resources/telegram-app.json) { throw 'A public build cannot embed a Telegram app identity.' }
+          $bin = Get-Item "release/Sidecar-$version-Windows-x64.exe" -ErrorAction Stop
+          if ($bin.Length -lt 1MB) { throw 'Portable executable is missing or incomplete.' }
+          $sum = (Get-FileHash $bin.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sum  $($bin.Name)" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+          "SIDECAR_ASSET=$($bin.FullName)" >> $env:GITHUB_ENV
+      - name: Publish Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create $env:GITHUB_REF_NAME $env:SIDECAR_ASSET release/SHA256SUMS.txt --verify-tag --title "Sidecar $env:GITHUB_REF_NAME" --notes 'Portable unsigned build for Windows x64. Enter your own Telegram API ID and hash on first run, then pair with the Telegram app on your phone. Verify the executable with SHA256SUMS.txt.'
